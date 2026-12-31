@@ -1,0 +1,4 @@
+/fim
+*.tmp.*
+*.baseline
+__pycache__/
