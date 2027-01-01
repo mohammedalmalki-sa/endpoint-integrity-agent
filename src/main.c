@@ -92,15 +92,33 @@ static void save(const char *path,List *l){
     if(fclose(f))failure=1;
     if(failure||rename(tmp,path)){unlink(tmp);die("cannot commit baseline");}free(tmp);
 }
+/* Baseline entries represent relative paths under the monitored root. */
+static int valid_relative_path(const char *p){
+    if(!*p||*p=='/')return 0;
+    for(const char *part=p;;){
+        const char *slash=strchr(part,'/');
+        size_t n=slash?(size_t)(slash-part):strlen(part);
+        if(!n||(n==1&&part[0]=='.')||(n==2&&part[0]=='.'&&part[1]=='.'))return 0;
+        if(!slash)return 1;
+        part=slash+1;
+    }
+}
 static List load(const char *path){
-    List l={0}; FILE *f=fopen(path,"r");if(!f)die("cannot open baseline");
+    List l={0};
+    int fd=open(path,O_RDONLY|O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC);
+    if(fd<0)die("cannot open baseline without following symlinks");
+    struct stat st;
+    if(fstat(fd,&st)||!S_ISREG(st.st_mode)||st.st_uid!=geteuid()||
+       (st.st_mode&(S_IWGRP|S_IWOTH))) {close(fd);die("baseline must be an owner-controlled regular file");}
+    FILE *f=fdopen(fd,"r");if(!f){close(fd);die("cannot read baseline");}
     char *line=NULL; size_t cap=0; ssize_t n=getline(&line,&cap,f);
     if(n!=5||strcmp(line,"FIM1\n"))die("invalid baseline header");
     while((n=getline(&line,&cap,f))!=-1){
         if(n<68||line[64]!='\t'||line[n-1]!='\n')die("invalid baseline record");
         line[64]=0;line[n-1]=0;
         for(int i=0;i<64;i++)if(hexval(line[i])<0)die("invalid hash");
-        char *p=decode(line+65);add(&l,p,line);free(p);
+        char *p=decode(line+65);if(!valid_relative_path(p)){free(p);die("invalid relative path");}
+        add(&l,p,line);free(p);
     }
     if(ferror(f))die("baseline read failed");
     free(line);fclose(f);sort(&l);return l;

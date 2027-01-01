@@ -49,3 +49,13 @@ Use only systems and directories you own or are authorized to monitor. The tool 
 ## Validation
 
 Run the automated tests for a clean baseline, add/modify/delete detection, escaped filenames, skipped symlinks, and malformed/unsafe baseline handling. CI runs the same suite.
+
+## Verification and review notes
+
+The updated baseline reader refuses symbolic links, non-regular files (including FIFOs), files owned by another user, and group/world-writable baselines. Decoded paths must be relative and cannot contain empty, dot or parent-directory components. These checks reduce accidental trust in an unsafe baseline; they are not a signature or proof of integrity.
+
+Run `make test` to reproduce the nine test methods. They cover clean and changed snapshots, escaped paths, symlink skipping, invalid/duplicate records, unsafe baseline placement, symlink/FIFO baseline rejection, invalid relative paths and unsafe permissions.
+
+**Practice task:** explain the baseline format, add one authorized negative test, run the entire suite, and record the result and commit in the [lab notebook](https://github.com/mohammedalmalki-sa/my-journey-in-cs/tree/main/labs/cyber-defense).
+
+Initial implementation and this refresh are AI-assisted. Independent student review and demonstration remain learning milestones.

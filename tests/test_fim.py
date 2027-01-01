@@ -1,5 +1,6 @@
 import json
 import pathlib
+import os
 import subprocess
 import tempfile
 import unittest
@@ -41,5 +42,29 @@ class IntegrityTests(unittest.TestCase):
     def test_baseline_inside_root_rejected(self):
         self.base=self.root/"baseline"
         self.run_fim("baseline",2)
+    def test_rejects_symlink_baseline(self):
+        (self.root/"config").write_text("sample")
+        self.run_fim("baseline",0)
+        target=self.base.with_name("real-baseline")
+        self.base.rename(target)
+        self.base.symlink_to(target)
+        self.run_fim("check",2)
+    def test_rejects_group_writable_baseline(self):
+        (self.root/"config").write_text("sample")
+        self.run_fim("baseline",0)
+        self.base.chmod(0o620)
+        self.run_fim("check",2)
+    def test_rejects_nonregular_baseline(self):
+        os.mkfifo(self.base)
+        self.run_fim("check",2)
+    def test_rejects_malformed_relative_paths(self):
+        for path in ["/absolute","../escape","a/../b","a//b","a/","./x"]:
+            with self.subTest(path=path):
+                self.base.write_text("FIM1\n"+"a"*64+"\t"+path.encode().hex()+"\n")
+                self.run_fim("check",2)
+    def test_rejects_duplicate_records(self):
+        record="a"*64+"\t"+b"file".hex()+"\n"
+        self.base.write_text("FIM1\n"+record+record)
+        self.run_fim("check",2)
 if __name__=="__main__":
     unittest.main()
